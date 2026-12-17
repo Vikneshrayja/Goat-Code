@@ -19,7 +19,7 @@ import {
   Field, SectionHeading, StatusTag, ConfirmModal,
 } from "./shared";
 import {
-  isDbConfigured, fetchProjects, saveProjects, deleteProjectRemote, subscribeProjects,
+  OPEN_ACCESS, isDbConfigured, fetchProjects, saveProjects, deleteProjectRemote, subscribeProjects,
   fetchNotifications, saveNotifications, subscribeNotifications,
   fetchEmployees, createEmployee, deleteEmployee as deleteEmployeeRemote,
   fetchTasks, upsertTask, deleteTask as deleteTaskRemote, subscribeTable,
@@ -27,7 +27,7 @@ import {
 } from "./lib/db";
 import { TaskFeedsPage, EmployeeAllocationPage } from "./pages/Manufacturing";
 import { AuthorizedUsersPage, ApprovalPage } from "./pages/Access";
-import { RcaPage, CostingPage, BottleneckPage, ScrapPage, MomPage } from "./pages/Documents";
+import { RcaPage, CostingPage, BottleneckPage, ScrapPage, ClientUpdatePage, MomPage } from "./pages/Documents";
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -101,6 +101,7 @@ const NAV_TREE = [
       { key: "documents.bottleneck", label: "Bottleneck", icon: Gauge },
       { key: "documents.scrap", label: "Scrap / Wastage", icon: Boxes },
       { key: "documents.mom", label: "Minutes of Meeting", icon: Users },
+      { key: "documents.clientupdate", label: "Client Update", icon: FileText },
     ],
   },
   {
@@ -113,8 +114,10 @@ const NAV_TREE = [
   {
     key: "configportal", label: "Configuration Portal", icon: PanelsTopLeft, adminOnly: true,
     children: [
-      { key: "configportal.users", label: "Authorized Users", icon: Users },
-      { key: "configportal.approval", label: "Approval", icon: ShieldCheck },
+      ...(OPEN_ACCESS ? [] : [
+        { key: "configportal.users", label: "Authorized Users", icon: Users },
+        { key: "configportal.approval", label: "Approval", icon: ShieldCheck },
+      ]),
       { key: "configportal.dependencies", label: "Project Dependencies", icon: GitBranch },
       { key: "configportal.menu", label: "All Menu Configuration", icon: SlidersHorizontal },
     ],
@@ -382,6 +385,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (OPEN_ACCESS) {
+      setAuth({ user: { id: "guest" }, profile: { name: "Goat User", email: "", role: "Admin", status: "approved", enabled: true } });
+      return;
+    }
     // Local testing only: set VITE_DEV_BYPASS_AUTH=true in .env.local and run `npm run dev`.
     // import.meta.env.DEV is false in production builds, so this can never ship enabled.
     if (import.meta.env.DEV && import.meta.env.VITE_DEV_BYPASS_AUTH === "true") {
@@ -965,6 +972,9 @@ function PageRouter(props) {
   if (page === "documents.scrap") {
     return <ScrapPage isAdmin={isAdmin} projects={projects} notify={notify} />;
   }
+  if (page === "documents.clientupdate") {
+    return <ClientUpdatePage isAdmin={isAdmin} projects={projects} notify={notify} />;
+  }
   if (page === "documents.mom") {
     return <MomPage isAdmin={isAdmin} projects={projects} notify={notify} />;
   }
@@ -1094,7 +1104,7 @@ function Sidebar({ page, setPage, conflictCount, menuConfig, customMenu, open, o
 
       <div className="px-4 py-3 border-t border-slate-200 text-[10px] text-slate-500 flex items-center gap-1.5">
         <span className={`w-1.5 h-1.5 rounded-full ${isDbConfigured ? "bg-emerald-500" : "bg-slate-400"}`} />
-        {isDbConfigured ? "Live shared data" : "Database not configured"}
+        {isDbConfigured ? "Live shared data" : "Local browser data"}
       </div>
     </div>
   );
@@ -1238,9 +1248,9 @@ function TopBar({ activeItem, search, setSearch, projects, onSelectResult, onQui
             </button>
             {menuOpen && (
               <div className="absolute right-0 top-11 w-44 gt-menu-surface border border-slate-200 rounded-md shadow-lg py-1 z-30">
-                <button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-600 hover:bg-slate-50 cursor-pointer">
+                {!OPEN_ACCESS && (<button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-600 hover:bg-slate-50 cursor-pointer">
                   <LogOut size={13} /> Log out
-                </button>
+                </button>)}
               </div>
             )}
           </div>
